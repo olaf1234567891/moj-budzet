@@ -132,7 +132,10 @@ input.in,select.in{font:inherit;font-size:17px;color:var(--fg);background:var(--
 .btn.danger{color:var(--bad)}
 .btn.small{flex:none;padding:10px 14px;font-size:14px}
 .err{color:var(--bad);font-size:13px;min-height:1em}
-.srow{display:grid;grid-template-columns:10px 1fr 96px 44px;gap:8px;align-items:center}
+.srow{display:grid;grid-template-columns:30px 10px 1fr 90px 44px;gap:6px;align-items:center;border-radius:12px;background:var(--surface)}
+.srow.dragging{position:relative;z-index:2;box-shadow:0 8px 22px rgba(0,0,0,.18);background:var(--surface-2)}
+.srow .drag{width:30px;height:40px;touch-action:none;cursor:grab;color:var(--muted);font-size:20px;border-radius:8px;user-select:none;-webkit-user-select:none}
+.srow .drag:active{cursor:grabbing}
 .srow .sw{width:10px;height:10px;border-radius:3px}
 .srow input{font-size:15px;padding:10px}
 .srow .x{width:44px;height:40px;border-radius:10px;color:var(--muted);font-size:20px}
@@ -535,10 +538,9 @@ input.in,select.in{font:inherit;font-size:17px;color:var(--fg);background:var(--
 "use strict";
 const LS_KEY = "moj-budzet-v1";
 const COLORS = ["--c1","--c2","--c3","--c4","--c5","--c6","--c7","--c8"];
-const DEFAULT_CATS = [
-  ["rachunki","Rachunki i mieszkanie"],["jedzenie","Jedzenie i zakupy"],["transport","Transport"],
-  ["rozrywka","Rozrywka"],["zdrowie","Zdrowie"],["oszczednosci","Oszczędności"]
-].map(([id,name],i)=>({id,name,limit:0,color:COLORS[i]}));
+const NEW_CATS=[["rachunki","Opłaty stałe"],["zmienne","Opłaty zmienne"],["jedzenie","Artykuły spożywcze"],["zwierzeta","Zwierzęta"],["transport","Transport i samochód"],["zdrowie","Zdrowie"],["kosmetyki","Kosmetyki i higiena"],["chemia","Chemia i środki czystości"],["ubrania","Ubrania i obuwie"],["miasto","Jedzenie na mieście"],["rozrywka","Rozrywka i hobby"],["prezenty","Prezenty i okazje"],["dom","Dom i wyposażenie"],["inne","Inne/nieprzewidziane wydatki"]];
+const OLD_DEFAULT_NAMES={rachunki:"Rachunki i mieszkanie",jedzenie:"Jedzenie i zakupy",transport:"Transport",rozrywka:"Rozrywka",zdrowie:"Zdrowie"};
+const DEFAULT_CATS = [...NEW_CATS,["oszczednosci","Oszczędności"]].map(([id,name],i)=>({id,name,limit:0,color:COLORS[i%COLORS.length]}));
 
 /* ---------- state ---------- */
 let settings = {categories: DEFAULT_CATS.map(c=>({...c})), defaultIncome: 0, v:1};
@@ -572,7 +574,21 @@ function catById(id){return settings.categories.find(c=>c.id===id)}
 const OBL="__obl";
 const SAV="oszczednosci";
 const FIXED={[SAV]:{name:"Oszczędności",color:"--c6"},[OBL]:{name:"Zobowiązania",color:"--fg"}};
+function migrateCats(){
+  if(settings.catsV2) return;
+  const cur=settings.categories, used=new Set();
+  const out=NEW_CATS.map(([id,name],i)=>{
+    const c=cur.find(x=>x.id===id); used.add(id);
+    if(c) return (c.name===OLD_DEFAULT_NAMES[id]||c.name===name)?{...c,name}:c;
+    return {id,name,limit:0,color:COLORS[i%COLORS.length]};
+  });
+  cur.forEach(c=>{ if(!used.has(c.id)&&!c.fixed&&!FIXED[c.id]) out.push(c) });
+  cur.forEach(c=>{ if(FIXED[c.id]) out.push(c) });
+  settings.categories=out; settings.catsV2=true;
+  if(hasData) persist("settings");
+}
 function ensureObl(){
+  migrateCats();
   Object.entries(FIXED).forEach(([id,f])=>{
     const i=settings.categories.findIndex(c=>c.id===id);
     if(i<0) settings.categories.push({id,name:f.name,limit:0,color:f.color,fixed:true});
@@ -1212,7 +1228,7 @@ function sheetRec(editId){
 const SKINS=[["kobalt","Klasyczny","linear-gradient(#2350d8 0 45%,#eef1f5 45%)"],["pierscien","Pierścień","radial-gradient(circle at 50% 45%,#fff 0 30%,transparent 31%),conic-gradient(from 0deg at 50% 45%,#3b6cf6 0 40%,#22a06b 0 60%,#e2a03f 0 68%,#e5e5ea 0) ,#f2f2f7"],["kafelki","Kafelki","linear-gradient(#1d1b16 0 40%,transparent 40%),repeating-linear-gradient(90deg,#fff 0 46%,#fbfaf7 46% 54%),#fbfaf7"],["las","Las","linear-gradient(#1f6b45 0 45%,#eef2ee 45%)"],["karta","Karta bankowa","radial-gradient(circle at 85% 20%,#ff8a5b 0,transparent 40%),radial-gradient(circle at 0 100%,#5b5bff 0,transparent 60%),#1b1d3a"],["noc","Noc","linear-gradient(#2dd4bf 0 45%,#0c1015 45%)"],["koperty","Koperty","linear-gradient(170deg,#4f7df5 0 22%,transparent 22%),linear-gradient(190deg,#4f7df5 0 22%,#fffaf0 22%)"],["grafit","Grafit","linear-gradient(#111 0 45%,#f4f4f2 45%)"],["wykres","Ciemny z wykresem","linear-gradient(transparent 30%,#0b0d12 30%) ,repeating-linear-gradient(90deg,#3a4256 0 4px,#0b0d12 4px 8px),#0b0d12"],["ocean","Ocean","linear-gradient(135deg,#0e7490,#1d4ed8 60%,#ecf4f7 60%)"],["slonce","Słońce","linear-gradient(#f5b10b 0 45%,#fffaf0 45%)"],["sliwka","Śliwka","linear-gradient(#8e3b6e 0 45%,#f6f1f4 45%)"],["szklo","Szkło i pastele","radial-gradient(circle at 10% 20%,#ffc6e5,transparent 55%),radial-gradient(circle at 90% 60%,#bfe3ff,transparent 55%),radial-gradient(circle at 20% 100%,#d7ffcf,transparent 55%),#f3eefc"]];
 const SVG={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',card:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/>',pig:'<path d="M5 11a7 6 0 0 1 13-2h2v4l-2 1v3h-3v-2H9v2H6v-3a6 6 0 0 1-1-3z"/>',in:'<path d="M12 4v12m0 0l-5-5m5 5l5-5M5 20h14"/>',out:'<path d="M12 20V8m0 0l-5 5m5-5l5 5M5 4h14"/>',repeat:'<path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4"/>'};
 const svgI=n=>`<svg viewBox="0 0 24 24">${SVG[n]}</svg>`;
-const EMOJI={rachunki:"🏠",jedzenie:"🛒",transport:"🚗",rozrywka:"🎬",zdrowie:"💊",oszczednosci:"🐷",[OBL]:"📄"};
+const EMOJI={rachunki:"🧾",zmienne:"💡",jedzenie:"🛒",zwierzeta:"🐾",transport:"🚗",zdrowie:"💊",kosmetyki:"🧴",chemia:"🧽",ubrania:"👕",miasto:"🍽️",rozrywka:"🎮",prezenty:"🎁",dom:"🛋️",inne:"📦",oszczednosci:"🐷",[OBL]:"📄"};
 function catEmoji(c){ return EMOJI[c.id] || esc((c.name||"?").trim().charAt(0).toUpperCase()) }
 function currentSkin(){ let ls=""; try{ls=localStorage.getItem(LS_KEY+"-skin")||""}catch(e){} const k=settings.theme||ls||"kobalt"; return SKINS.some(x=>x[0]===k)?k:"kobalt" }
 function applySkin(){
@@ -1532,7 +1548,7 @@ function sheetInflow(editId,presetSav,presetPot){
   });
 }
 
-const HINTS={rachunki:"np. prąd, czynsz, internet",jedzenie:"np. Biedronka, obiad na mieście",transport:"np. paliwo, bilet miesięczny",rozrywka:"np. kino, Netflix",zdrowie:"np. paracetamol, dentysta",oszczednosci:"np. na wakacje"};
+const HINTS={rachunki:"np. czynsz, internet, telefon",zmienne:"np. prąd, gaz, woda",jedzenie:"np. Biedronka, Lidl",zwierzeta:"np. karma, weterynarz",transport:"np. paliwo, bilet, przegląd",zdrowie:"np. paracetamol, dentysta",kosmetyki:"np. szampon, krem",chemia:"np. proszek, płyn do naczyń",ubrania:"np. buty, kurtka",miasto:"np. pizza, kawa",rozrywka:"np. kino, Netflix",prezenty:"np. urodziny, święta",dom:"np. lampa, pościel",inne:"np. naprawa, mandat",oszczednosci:"np. na wakacje"};
 function noteSuggestions(cat){
   const cnt={};
   Object.values(months).forEach(m=>(m.expenses||[]).forEach(e=>{ if(e.cat===cat&&e.note){const k=e.note.trim(); cnt[k]=(cnt[k]||0)+1} }));
@@ -1597,10 +1613,10 @@ function sheetCategory(id){
 
 function sheetSettings(addNew){
   const draft=settings.categories.map(c=>({...c}));
-  const rows=()=>draft.map((c,i)=>`<div class="srow"><i class="sw" style="background:var(${c.color})"></i><input class="in" data-i="${i}" data-k="name" value="${esc(c.name)}" maxlength="30" aria-label="Nazwa sekcji"${c.fixed?' readonly title="Tej sekcji nie można zmienić ani usunąć"':""}><input class="in num" data-i="${i}" data-k="limit" inputmode="decimal" value="${c.limit?String(c.limit).replace(".",","):""}" placeholder="limit" aria-label="Limit">${c.fixed?'<span class="x" style="display:grid;place-items:center" title="Tej sekcji nie można usunąć">🔒</span>':`<button class="x" data-del="${i}" aria-label="Usuń sekcję">×</button>`}</div>`).join("");
+  const rows=()=>draft.map((c,i)=>`<div class="srow" data-row="${i}"><button class="drag" aria-label="Przeciągnij, aby zmienić kolejność">≡</button><i class="sw" style="background:var(${c.color})"></i><input class="in" data-i="${i}" data-k="name" value="${esc(c.name)}" maxlength="30" aria-label="Nazwa sekcji"${c.fixed?' readonly title="Tej sekcji nie można zmienić ani usunąć"':""}><input class="in num" data-i="${i}" data-k="limit" inputmode="decimal" value="${c.limit?String(c.limit).replace(".",","):""}" placeholder="limit" aria-label="Limit">${c.fixed?'<span class="x" style="display:grid;place-items:center" title="Tej sekcji nie można usunąć">🔒</span>':`<button class="x" data-del="${i}" aria-label="Usuń sekcję">×</button>`}</div>`).join("");
   openSheet(`
     <h3>Ustawienia<button data-close>Anuluj</button></h3>
-    <div class="f"><span class="mini">Sekcje i miesięczne limity (zł). Kliknij nazwę, żeby ją zmienić. × usuwa sekcję (dotknij dwa razy).</span><div id="sRows" style="display:flex;flex-direction:column;gap:8px">${rows()}</div>
+    <div class="f"><span class="mini">Sekcje i miesięczne limity (zł). Przytrzymaj ≡ i przeciągnij, żeby zmienić kolejność. Kliknij nazwę, żeby ją zmienić. × usuwa sekcję (dotknij dwa razy).</span><div id="sRows" style="display:flex;flex-direction:column;gap:8px">${rows()}</div>
     <button class="btn small" id="sAddCat" style="align-self:flex-start">+ Dodaj sekcję</button></div>
     <div class="err" id="sErr"></div>
     <div class="btns"><button class="btn primary" id="sSave">Zapisz sekcje</button></div>
@@ -1617,6 +1633,24 @@ function sheetSettings(addNew){
     sh.querySelectorAll("#skinPick .skin").forEach(b=>b.onclick=()=>{ setSkin(b.dataset.k); sh.querySelectorAll("#skinPick .skin").forEach(x=>x.setAttribute("aria-pressed",x===b)); toast("Zmieniono wygląd: "+b.textContent.trim()) });
     const wire=()=>{
       sh.querySelectorAll("#sRows input").forEach(inp=>inp.oninput=()=>{draft[+inp.dataset.i][inp.dataset.k]=inp.value});
+      sh.querySelectorAll("#sRows .drag").forEach(h=>h.onpointerdown=e=>{
+        e.preventDefault();
+        const row=h.closest(".srow"), box=sh.querySelector("#sRows");
+        row.classList.add("dragging");
+        const move=ev=>{
+          ev.preventDefault(); const y=ev.clientY, prev=row.previousElementSibling, next=row.nextElementSibling;
+          if(prev){const r=prev.getBoundingClientRect(); if(y<r.top+r.height/2){box.insertBefore(row,prev);return}}
+          if(next){const r=next.getBoundingClientRect(); if(y>r.top+r.height/2){box.insertBefore(next,row);return}}
+          const sr=sh.getBoundingClientRect(); if(y<sr.top+70) sh.scrollTop-=14; else if(y>sr.bottom-70) sh.scrollTop+=14;
+        };
+        const up=()=>{
+          window.removeEventListener("pointermove",move); window.removeEventListener("pointerup",up); window.removeEventListener("pointercancel",up);
+          row.classList.remove("dragging");
+          const order=[...box.querySelectorAll(".srow")].map(r=>+r.dataset.row), nd=order.map(i=>draft[i]);
+          draft.length=0; draft.push(...nd); box.innerHTML=rows(); wire();
+        };
+        window.addEventListener("pointermove",move); window.addEventListener("pointerup",up); window.addEventListener("pointercancel",up);
+      });
       sh.querySelectorAll("#sRows [data-del]").forEach(b=>b.onclick=()=>{
         const i=+b.dataset.del;
         if(b.dataset.sure){draft.splice(i,1); sh.querySelector("#sRows").innerHTML=rows(); wire()}
